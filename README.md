@@ -20,7 +20,9 @@ Hiding switches to a plain math textbook page. Double-tap the blue lesson number
 ## Running it
 
 - **Solo:** Open `index.html` in any browser. It works offline except for the handwriting font.
-- **Ink Battle:** Multiplayer only works when the page is opened as a Claude artifact. It uses the artifact `room` capability. Players must be signed in to Claude and invited to the artifact.
+- **Ink Battle on GitHub Pages:** No login needed. Everyone opens the page and types the same room code. The first person in a room becomes the host, and everyone else connects to them peer-to-peer using [PeerJS](https://peerjs.com) (`peerjs.min.js`, v1.4.7, MIT license, see `peerjs.LICENSE`). If the host leaves, someone else takes over automatically. The PeerJS server only introduces players to each other; game data then goes directly between iPads.
+- **Ink Battle as a Claude artifact:** It uses the artifact `room` capability instead, which needs players signed in to Claude.
+- **If it won't connect:** Some school Wi-Fi blocks peer-to-peer connections. Try again, or connect everyone to a phone hotspot.
 
 ## Performance notes
 

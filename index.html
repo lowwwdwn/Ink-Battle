@@ -369,6 +369,50 @@ function loop(t){requestAnimationFrame(loop);var dt=(t-last)/1000;last=t;if(!(dt
   if(state==='play'){update(Math.min(dt,.05));render()}else{updateA(Math.min(dt,.05));renderA()}}}
 requestAnimationFrame(loop);
 
+// ---------- no-login multiplayer (GitHub Pages): PeerJS, first player in a room code hosts ----------
+function loadPeerJS(){return new Promise(function(res,rej){if(window.Peer)return res();
+ var srcs=['peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js'];
+ (function next(i){if(i>=srcs.length)return rej(new Error('load'));var s=document.createElement('script');s.src=srcs[i];
+  s.onload=function(){window.Peer?res():next(i+1)};s.onerror=function(){next(i+1)};document.head.appendChild(s)})(0)})}
+function peerRooms(){return{join:function(name){return loadPeerJS().then(function(){return new Promise(function(res,rej){makePeerRoom(name,res,rej)})})}}}
+function makePeerRoom(name,res,rej){
+ var hostId='marginwars-ink-'+name.replace(/[^a-z0-9-]/g,''),opts=window.MW_PEER_OPTS||{debug:0};
+ var me=null,isHost=false,conns={},table={},mine={},myId='',hostConn=null,dead=false,resolved=false,onErr=null,heard={},hostHeard=0,gen=0,pendingRe=false;
+ var api={
+  presence:function(p){for(var k in p)if(p.hasOwnProperty(k)){if(p[k]===null)delete mine[k];else mine[k]=p[k]}if(myId)table[myId]=mine;sendMine();return Promise.resolve()},
+  peers:function(){var out=[];for(var k in table)if(table.hasOwnProperty(k))out.push({peer:k,sameTab:k===myId,presence:table[k]||{}});return out},
+  onPeers:function(fn,err){onErr=err;return function(){}},
+  leave:function(){dead=true;clearInterval(beat);try{if(me)me.destroy()}catch(e){}return Promise.resolve()}};
+ // heartbeat: resend every second; drop anyone quiet for 5 s (closed iPads don't always say goodbye)
+ var beat=setInterval(function(){if(dead||!myId)return;sendMine();var now=Date.now();
+  if(isHost){for(var k in conns)if(conns.hasOwnProperty(k)&&now-(heard[k]||now)>5000){try{conns[k].close()}catch(e){}drop(k)}}
+  else if(hostConn&&hostHeard&&now-hostHeard>5000)rehost()},1000);
+ function drop(k){delete conns[k];delete table[k];delete heard[k];for(var j in conns)send(conns[j],{t:'x',id:k})}
+ function send(c,m){try{if(c&&c.open)c.send(m)}catch(e){}}
+ function sendMine(){if(!myId)return;var m={t:'p',id:myId,p:mine};if(isHost){for(var k in conns)send(conns[k],m)}else send(hostConn,m)}
+ function done(){if(!resolved){resolved=true;clearTimeout(giveUp);res(api)}}
+ function fail(){if(dead)return;if(!resolved){resolved=true;dead=true;try{if(me)me.destroy()}catch(e){}rej(new Error('connect'))}else if(onErr){dead=true;onErr({code:'upstream_error'})}}
+ var giveUp=setTimeout(fail,15000);
+ function asHost(){isHost=false;var g=++gen;me=new Peer(hostId,opts);
+  me.on('open',function(id){if(g!==gen)return;myId=id;isHost=true;table={};table[myId]=mine;done()});
+  me.on('connection',function(c){if(g!==gen)return;
+   c.on('open',function(){if(g!==gen)return;conns[c.peer]=c;heard[c.peer]=Date.now();for(var k in table)if(table.hasOwnProperty(k))send(c,{t:'p',id:k,p:table[k]})});
+   c.on('data',function(d){if(g!==gen)return;heard[c.peer]=Date.now();if(!d||d.t!=='p'||d.id!==c.peer||typeof d.p!=='object')return;table[c.peer]=d.p;for(var k in conns)if(k!==c.peer)send(conns[k],d)});
+   c.on('close',function(){if(g!==gen)return;if(conns[c.peer]===c)drop(c.peer)})});
+  me.on('disconnected',function(){if(g!==gen)return;if(!dead)try{me.reconnect()}catch(e){}});
+  me.on('error',function(e){if(g!==gen)return;if(e&&e.type==='unavailable-id'){try{me.destroy()}catch(x){}asClient()}else if(!resolved)fail()})}
+ function asClient(){var g=++gen;me=new Peer(opts);
+  me.on('open',function(id){if(g!==gen)return;myId=id;table={};table[myId]=mine;hostConn=me.connect(hostId,{reliable:true});
+   hostConn.on('open',function(){if(g!==gen)return;hostHeard=Date.now();sendMine();done()});
+   hostConn.on('data',function(d){if(g!==gen)return;hostHeard=Date.now();if(!d||typeof d.id!=='string')return;if(d.t==='p'&&d.id!==myId&&typeof d.p==='object')table[d.id]=d.p;if(d.t==='x')delete table[d.id]});
+   hostConn.on('close',rehost)});
+  me.on('disconnected',function(){if(g!==gen)return;if(!dead)try{me.reconnect()}catch(e){}});
+  me.on('error',function(e){if(g!==gen)return;if(e&&e.type==='peer-unavailable')rehost();else if(!resolved)fail()})}
+ // the host left: everyone tries to take over; whoever grabs the room id first hosts, the rest reconnect to them
+ function rehost(){if(dead||pendingRe)return;pendingRe=true;gen++;try{if(me)me.destroy()}catch(e){}me=null;hostConn=null;hostHeard=0;conns={};heard={};isHost=false;var keep=mine;table={};mine=keep;
+  setTimeout(function(){pendingRe=false;if(!dead)asHost()},200+Math.random()*1500)}
+ asHost()}
+
 // ---------- screens ----------
 var ov=$('ov'),card=$('card'),roomTried=false;
 function show(html){card.innerHTML=html;ov.className='ov'}
@@ -380,8 +424,8 @@ function title(msg){state='title';
  '<input id="nick" maxlength="12" placeholder="Your name" autocomplete="off">'+
  '<button class="main" id="soloB">Play solo</button>'+
  '<div class="mp"><p class="big">Ink battle with friends</p>'+
- (room?'<div class="row2"><input id="code" maxlength="12" placeholder="Room code" autocomplete="off" autocapitalize="off"><button id="joinB">Battle</button></div><p class="tip">Everyone types the same room code, like <b>math4</b>. Splat your friends with ink. First to '+GOAL+' splats wins.</p>'
-  :'<p class="tip">'+(roomTried?'Friends mode needs everyone signed in to Claude and opening the link the owner shared with them.':'Connecting to friends…')+'</p>')+
+ (room?'<div class="row2"><input id="code" maxlength="12" placeholder="Room code" autocomplete="off" autocapitalize="off"><button id="joinB">Battle</button></div><p class="tip">Everyone types the same room code. Pick something only your group would use, like <b>mathgang42</b>. Splat your friends with ink. First to '+GOAL+' splats wins.</p>'
+  :'<p class="tip">'+(roomTried?'Friends mode is not available here.':'Connecting to friends…')+'</p>')+
  (msg?'<p class="err">'+esc(msg)+'</p>':'')+'</div>'+
  '<p class="tip">Solo: drag anywhere to fly, you fire by yourself. Battle: left thumb moves, right thumb shoots (hold to auto-aim, drag to aim). Hide button swaps to a math page. Keyboard: WASD, mouse to aim, Esc to hide.</p>'+(best?'<p>Best solo score: '+best+'</p>':''));
  $('nick').value=nick;if($('code'))$('code').value=code;
@@ -402,9 +446,10 @@ function gameOver(){state='over';if(score>best){best=score;try{localStorage.setI
 function joinRoom(){var c=$('code');code=(c?c.value:'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);if(!code){title('Type a room code first.');return}
  try{localStorage.setItem('mw-code',code)}catch(e){}
  var b=$('joinB');if(b){b.disabled=true;b.textContent='…'}
- room.join('mw-'+code).then(function(r){mr=r;mr.onPeers(function(){},function(){mr=null;title('Lost the connection to the room.')});enterArena()}).catch(function(){title('Could not join that room. Try again.')})}
+ room.join('mw-'+code).then(function(r){mr=r;mr.onPeers(function(){},function(){mr=null;title('Lost the connection to the room.')});enterArena()}).catch(function(){title('Could not connect. Try again. If it keeps failing, the school Wi-Fi may be blocking it.')})}
 function leaveRoom(){if(mr){var r=mr;mr=null;r.leave().catch(function(){})}}
-if(window.claude&&window.claude.use){window.claude.use('room').then(function(r){room=r;roomTried=true;if(state==='title')keepTitle()},function(){roomTried=true;if(state==='title')keepTitle()})}else roomTried=true;
+// inside Claude: Claude's room; anywhere else (GitHub Pages, a file): PeerJS, no login needed
+if(window.claude&&window.claude.use){window.claude.use('room').then(function(r){room=r;roomTried=true;if(state==='title')keepTitle()},function(){roomTried=true;if(state==='title')keepTitle()})}else{room=peerRooms();roomTried=true}
 
 // ---------- hide to math page ----------
 var cover=$('cover');
