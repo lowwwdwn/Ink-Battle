@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ink League</title>
+<meta name="claude:search" content="A 3D rocket car soccer game in the style of Rocket League, drawn like a graph-paper notebook. Drive stationery-themed cars, boost, jump, flip and ride the walls to knock a giant ball into the other team's goal. Play 1v1, 2v2 or 3v3 against bots, two players in split screen, or free practice, with keyboard, gamepad or touch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap" rel="stylesheet">
+<style>
+/* Same notebook as Margin Wars: ballpoint blue on graph paper, highlighter colours, Gochi Hand. Old-Safari safe CSS. */
+html,body{margin:0;height:100%;overflow:hidden;background:#fbf9ef;color-scheme:light;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{font:19px/1.35 "Gochi Hand","Comic Sans MS",cursive;color:#1f3a9e;position:fixed;top:0;left:0;right:0;bottom:0;touch-action:none}
+*{box-sizing:border-box}
+canvas#c{position:absolute;top:0;left:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:21px/1.1 "Gochi Hand","Comic Sans MS",cursive;color:#1f3a9e;background:#fffdf5;border:2.5px solid #1f3a9e;border-radius:14px 10px 16px 9px;min-height:46px;min-width:46px;padding:4px 14px;cursor:pointer;touch-action:manipulation}
+button:active{-webkit-transform:translate(2px,2px);transform:translate(2px,2px)}
+button:focus-visible{outline:3px solid #ff4fa3;outline-offset:2px}
+.off{display:none!important}
+
+#board{position:absolute;top:8px;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);display:-webkit-box;display:flex;z-index:3;border:3px solid #1f3a9e;border-radius:16px 11px 18px 10px;overflow:hidden;background:#fffdf5;font-size:36px;line-height:50px;text-align:center}
+#board b{font-weight:400;width:62px;color:#fff}#s0{background:#2f6bff}#s1{background:#f0398f}
+#clock{min-width:104px;padding:0 10px;color:#1f3a9e}#clock.hot{background:#ffd21f}
+#tools{position:absolute;top:8px;right:8px;z-index:5;display:-webkit-box;display:flex}#tools button{margin-left:6px}
+.view{position:absolute;left:0;right:0;z-index:2;pointer-events:none;overflow:hidden}
+.view+.view{border-top:4px solid #1f3a9e}
+.dial{position:absolute;right:20px;bottom:18px;width:124px;height:124px}
+.dial svg{width:100%;height:100%;display:block}
+.dial span{position:absolute;top:0;left:0;right:0;line-height:118px;text-align:center;font-size:42px}
+.cam{position:absolute;left:18px;bottom:16px;background:#fffdf5;border:2.5px solid #1f3a9e;border-radius:12px;padding:3px 12px}
+.ptr{position:absolute;top:0;left:0;width:0;height:0}
+.ptr i{position:absolute;left:-17px;top:-17px;border:17px solid transparent;border-left:27px solid #1f3a9e;border-right:0}
+.ptr i+i{left:-12px;top:-11px;border-width:11px;border-left-width:18px;border-left-color:#ffd21f;border-right:0}
+#big{position:absolute;top:24%;left:0;right:0;text-align:center;z-index:4;pointer-events:none;font-size:110px;line-height:1;color:#1f3a9e;text-shadow:4px 0 #fffdf5,-4px 0 #fffdf5,0 4px #fffdf5,0 -4px #fffdf5,3px 3px #fffdf5,-3px 3px #fffdf5,3px -3px #fffdf5,-3px -3px #fffdf5}
+#big small{display:block;font-size:30px;margin-top:8px}
+#big.pop{-webkit-animation:pop .35s;animation:pop .35s}
+@-webkit-keyframes pop{0%{-webkit-transform:scale(1.7) rotate(-6deg);opacity:0}100%{-webkit-transform:none;opacity:1}}
+@keyframes pop{0%{transform:scale(1.7) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}
+#rep{position:absolute;left:0;right:0;bottom:22px;text-align:center;z-index:5}#rep button{background:#ffd21f}
+
+#ov{position:absolute;top:0;left:0;right:0;bottom:0;z-index:6;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:18px}
+#ov.mid{background:rgba(251,249,239,.6)}
+.card{background:#fffdf5;border:3px solid #1f3a9e;border-radius:26px 18px 30px 16px;padding:20px 24px;width:100%;max-width:430px;box-shadow:6px 6px 0 rgba(31,58,158,.2);margin:0 auto}
+#ov.menu .card{margin:0 0 0 4vw}
+h1{font-size:58px;line-height:1;margin:0 0 4px;font-weight:400}
+h1 span{background:linear-gradient(transparent 55%,#ffd21f 55%,#ffd21f 90%,transparent 90%)}
+h2{font-size:42px;line-height:1.05;margin:0 0 8px;font-weight:400}
+p{margin:4px 0 10px}
+.row{margin:9px 0}.row label{display:block;font-size:18px;margin-bottom:2px}
+.seg{display:-webkit-box;display:flex}
+.seg button{-webkit-box-flex:1;flex:1 1 0;min-width:0;padding:4px 3px;margin-right:6px;font-size:19px}.seg button:last-child{margin-right:0}
+.seg button[aria-pressed=true]{background:#1f3a9e;color:#fff}
+.go{display:block;width:100%;background:#f0398f;color:#fff;font-size:32px;min-height:60px;margin-top:14px}
+.two{display:-webkit-box;display:flex;margin-top:8px}.two button{-webkit-box-flex:1;flex:1;margin-right:8px}.two button:last-child{margin-right:0}
+table{width:100%;border-collapse:collapse;font-size:19px;margin:8px 0}th{font-weight:400;text-align:right;font-size:16px}th:first-child,td:first-child{text-align:left}
+td{text-align:right;border-top:1.5px dashed rgba(31,58,158,.35);padding:4px 0}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:7px}
+.keys td:last-child{text-align:right}
+
+#touch{position:absolute;top:0;left:0;right:0;bottom:0;z-index:4;touch-action:none}
+#stick{position:absolute;width:136px;height:136px;left:26px;bottom:30px;border:3px solid rgba(31,58,158,.65);border-radius:50%;background:rgba(255,253,245,.45);pointer-events:none}
+#knob{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:#1f3a9e;opacity:.8}
+.tb{position:absolute;border:3px solid #1f3a9e;border-radius:50%;text-align:center;background:rgba(255,253,245,.75);font-size:22px;pointer-events:none}
+.tb.on{background:#ffd21f}
+#tJ{width:96px;height:96px;line-height:90px;right:22px;bottom:118px}
+#tB{width:96px;height:96px;line-height:90px;right:122px;bottom:36px}
+#tD{width:70px;height:70px;line-height:64px;right:28px;bottom:30px;font-size:19px}
+#tC{width:70px;height:70px;line-height:64px;right:142px;bottom:148px;font-size:19px}
+body.touch .dial{width:84px;height:84px;right:auto;left:10px;bottom:auto;top:8px}body.touch .dial span{line-height:80px;font-size:29px}
+body.touch .cam{display:none}
+@media(max-width:700px){#tools{z-index:7}#ov{padding-top:66px}body.touch .dial{top:62px}#ov.menu .card{margin:0 auto}#board{font-size:27px;line-height:42px;left:8px;-webkit-transform:none;transform:none}#board b{width:42px}#clock{min-width:74px}#big{font-size:72px}#big small{font-size:23px}h1{font-size:50px}#tools button{padding:4px 9px;font-size:19px}}
+@media(max-height:520px){.dial{width:88px;height:88px}.dial span{line-height:83px;font-size:30px}#big{font-size:74px;top:20%}#ov.menu .card{max-width:640px}#ov.menu .rows{display:-webkit-box;display:flex;flex-wrap:wrap;margin:0 -7px}#ov.menu .rows .row{width:50%;padding:0 7px;margin:5px 0}}
+@media(prefers-reduced-motion:reduce){#big.pop{-webkit-animation:none;animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Ink League pitch"></canvas>
+<div id="views"></div>
+<div id="board" class="off"><b id="s0">0</b><span id="clock">3:00</span><b id="s1">0</b></div>
+<div id="touch" class="off"><div id="stick"><div id="knob"></div></div><div class="tb" id="tC">Cam</div><div class="tb" id="tJ">Jump</div><div class="tb" id="tB">Boost</div><div class="tb" id="tD">Drift</div></div>
+<div id="tools"><button id="muteB">Sound on</button><button id="pauseB" class="off">Pause</button></div>
+<div id="big" aria-live="polite"></div>
+<div id="rep" class="off"><button id="skipB">Skip replay</button></div>
+<div id="ov"></div>
+<script src="three.min.js"></script>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

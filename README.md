@@ -29,3 +29,11 @@ Hiding switches to a plain math textbook page. Double-tap the blue lesson number
 - Sprites and the graph paper are drawn once onto offscreen canvases, then copied each frame.
 - The game caps resolution and lowers it automatically if frames run slow.
 - It avoids newer JavaScript and CSS features so older iPad Safari can run it.
+
+# Ink League
+
+A 3D rocket car soccer game in the same notebook style. It lives in `rocket/`, so on GitHub Pages it's at `/rocket/`.
+
+- **Modes:** 1v1, 2v2 or 3v3 against bots (Easy, Medium, Hard), two-player split screen, and free practice. There's no online play.
+- **Controls:** WASD or arrows to drive, Space to jump (jump again while steering to flip), Shift to boost, Q to drift or air roll, E for ball camera, P to pause. Gamepads and touch work too.
+- **Files:** `sim.js` is the physics, rules and bots, with no drawing, so it also runs in Node. `game.js` is graphics, sound, input and menus. `three.min.js` is [three.js](https://threejs.org) r128 (MIT, see `three.LICENSE`), the version that still supports older iPads.
